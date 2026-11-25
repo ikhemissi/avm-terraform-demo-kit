@@ -168,3 +168,8 @@ output "PRIVATE_ENDPOINT_SUBNET_ID" { value = azurerm_subnet.private_endpoints.i
 output "BLOB_PRIVATE_DNS_ZONE_ID" { value = azurerm_private_dns_zone.platform["blob"].id }
 output "VAULT_PRIVATE_DNS_ZONE_ID" { value = azurerm_private_dns_zone.platform["vault"].id }
 output "LOG_ANALYTICS_WORKSPACE_ID" { value = module.monitoring.log_analytics_workspace_id }
+
+# Names the company modules read (modules-repo/modules/conventions/settings.tf, written by scripts/demo-repos.sh).
+output "PLATFORM_VIRTUAL_NETWORK_NAME" { value = azurerm_virtual_network.platform.name }
+output "PLATFORM_PRIVATE_ENDPOINT_SUBNET_NAME" { value = azurerm_subnet.private_endpoints.name }
+output "PLATFORM_LOG_ANALYTICS_WORKSPACE_NAME" { value = element(split("/", module.monitoring.log_analytics_workspace_id), 8) }
