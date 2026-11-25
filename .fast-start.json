@@ -1,0 +1,35 @@
+{
+  "composition": "sample",
+  "source": {
+    "commit": "30847fd29353d84b06a142fc5526c8ff9d0ff2dc",
+    "describe": "v0.3.0-86-g30847fd",
+    "dirty": true
+  },
+  "generated_at": "2026-11-25T13:27:18+00:00",
+  "blocks": [
+    "azure-root",
+    "monitoring",
+    "key-vault"
+  ],
+  "modules": [
+    "monitoring",
+    "key-vault"
+  ],
+  "answers": {
+    "project_name": "avm-terraform-demo-kit",
+    "title": "Azure Verified Modules with Terraform: from AVM to company modules in private repositories",
+    "promise": "Build company Terraform modules on Azure Verified Modules, publish them from a private GitHub repository with tested, tagged releases, and let projects upgrade with one line; deployed with azd and Terraform.",
+    "demo_runbook": true,
+    "azure_stack": false,
+    "litellm_gateway": false,
+    "apim_gateway": false,
+    "azure_base": false,
+    "azure_core": true,
+    "notes_mcp": false,
+    "chat_ui": false,
+    "foundry_agents": false,
+    "environment": "avmdemo",
+    "location": "francecentral",
+    "author": "Iheb Khemissi"
+  }
+}
