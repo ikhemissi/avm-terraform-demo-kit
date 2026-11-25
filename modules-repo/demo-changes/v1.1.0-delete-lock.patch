@@ -1,0 +1,101 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 8027f3a..c74e077 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -3,6 +3,10 @@
+ Versions follow semantic versioning, for the whole repository (one tag, every module):
+ MAJOR for a change that breaks a caller, MINOR for a new optional input or module, PATCH for a fix.
+ 
++## v1.1.0
++
++- `storage`, `key-vault`, `app-landing`: optional `lock_enabled` input (a CanNotDelete lock). Backward compatible.
++
+ ## v1.0.0
+ 
+ - `conventions`: company names, tags, regions and platform settings.
+diff --git a/modules/app-landing/main.tf b/modules/app-landing/main.tf
+index 69420e8..aa83d09 100644
+--- a/modules/app-landing/main.tf
++++ b/modules/app-landing/main.tf
+@@ -38,6 +38,7 @@ module "storage" {
+   resource_group_id = var.resource_group_id
+   extra_tags        = var.extra_tags
+   blob_readers      = { workload = module.identity.principal_id }
++  lock_enabled      = var.lock_enabled
+ }
+ 
+ module "key_vault" {
+@@ -50,4 +51,5 @@ module "key_vault" {
+   resource_group_id = var.resource_group_id
+   extra_tags        = var.extra_tags
+   secret_readers    = { workload = module.identity.principal_id }
++  lock_enabled      = var.lock_enabled
+ }
+diff --git a/modules/app-landing/variables.tf b/modules/app-landing/variables.tf
+index 45a4969..2dd6c6a 100644
+--- a/modules/app-landing/variables.tf
++++ b/modules/app-landing/variables.tf
+@@ -50,3 +50,9 @@ variable "extra_tags" {
+   type        = map(string)
+   default     = {}
+ }
++
++variable "lock_enabled" {
++  description = "Add a CanNotDelete lock (recommended in production)."
++  type        = bool
++  default     = false
++}
+diff --git a/modules/key-vault/main.tf b/modules/key-vault/main.tf
+index 6a3fca8..eb46e51 100644
+--- a/modules/key-vault/main.tf
++++ b/modules/key-vault/main.tf
+@@ -31,6 +31,8 @@ module "key_vault" {
+   # Decided once for every team (docs/DECISIONS.md in the kit): no subscription-wide rights for deployers.
+   enable_telemetry = false
+ 
++  lock = var.lock_enabled ? { kind = "CanNotDelete" } : null
++
+   sku_name                      = "standard"
+   public_network_access_enabled = false
+   purge_protection_enabled      = local.is_production
+diff --git a/modules/key-vault/variables.tf b/modules/key-vault/variables.tf
+index 1a76d16..872e43f 100644
+--- a/modules/key-vault/variables.tf
++++ b/modules/key-vault/variables.tf
+@@ -56,3 +56,9 @@ variable "extra_tags" {
+   type        = map(string)
+   default     = {}
+ }
++
++variable "lock_enabled" {
++  description = "Add a CanNotDelete lock (recommended in production)."
++  type        = bool
++  default     = false
++}
+diff --git a/modules/storage/main.tf b/modules/storage/main.tf
+index 733bf66..72f8c44 100644
+--- a/modules/storage/main.tf
++++ b/modules/storage/main.tf
+@@ -27,6 +27,8 @@ module "storage_account" {
+   # Decided once for every team (docs/DECISIONS.md in the kit): no subscription-wide rights for deployers.
+   enable_telemetry = false
+ 
++  lock = var.lock_enabled ? { kind = "CanNotDelete" } : null
++
+   private_endpoints = {
+     blob = {
+       subnet_resource_id            = local.platform.private_endpoint_subnet_id
+diff --git a/modules/storage/variables.tf b/modules/storage/variables.tf
+index 007bdfe..ae361cd 100644
+--- a/modules/storage/variables.tf
++++ b/modules/storage/variables.tf
+@@ -56,3 +56,9 @@ variable "extra_tags" {
+   type        = map(string)
+   default     = {}
+ }
++
++variable "lock_enabled" {
++  description = "Add a CanNotDelete lock (recommended in production)."
++  type        = bool
++  default     = false
++}

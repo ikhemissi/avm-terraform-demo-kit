@@ -1,0 +1,5 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+# Modules don't pin providers for their callers: each calling project commits its own lock file.
+.terraform.lock.hcl
