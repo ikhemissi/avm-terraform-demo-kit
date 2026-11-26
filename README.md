@@ -2,8 +2,8 @@
 
 **Build company Terraform modules on Azure Verified Modules, publish them from a private GitHub repository with tested, tagged releases, and let projects upgrade with one line; deployed with azd and Terraform.**
 
-> **Private demo kit.** Fictional company (Contoso), fictional application (billing). Status: built and tested offline;
-> the first deployment is [pending](docs/verification.md).
+> **Private demo kit.** Fictional company (Contoso), fictional application (billing). Status: deployed and rehearsed on
+> 2026-11-26 (acts 1 to 5, reset); see [verification](docs/verification.md).
 
 ## Why
 
@@ -21,7 +21,7 @@ modules live in private repositories, consuming them needs a few deliberate choi
 - **Rules enforced at plan time:** a non-compliant value fails in seconds, before Azure Policy.
 - **Private module consumption:** a GitHub App token, read-only and valid for an hour, lets `terraform init` clone the
   private module repository; without it, the run fails ([options](docs/private-modules.md)).
-- **Releases:** pull request checks (format, lint, validate, offline tests), a tag publishes a release, a ruleset keeps tags immutable.
+- **Releases:** pull request checks (format, lint, validate, offline tests), a tag publishes a release; tags stay immutable (a tag ruleset where the GitHub plan allows it).
 - **Upgrades:** a project changes `?ref=v1.0.0` to `v1.1.0`; the plan shows only what the new version adds.
 
 ## How it works
@@ -116,7 +116,7 @@ All decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 ## Versions and preview notes
 
 - AVM modules are versioned 0.x; the company modules pin exact versions and upgrade them through a pull request and a release.
-- Tag rulesets on private repositories may depend on the GitHub plan of the owner ([verification](docs/verification.md), V10).
+- Tag rulesets on private repositories need GitHub Pro or above for a personal account (2026-11-26, [verification](docs/verification.md), V10); `publish` skips them with a warning.
 
 ## Clean up
 
