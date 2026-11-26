@@ -37,6 +37,7 @@ module "storage" {
 
   diagnostic_settings_blob = {
     central = {
+      name                  = "diag-central"
       workspace_resource_id = var.log_analytics_workspace_id
       logs                  = [{ category_group = "allLogs" }]
     }
