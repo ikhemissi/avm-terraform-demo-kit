@@ -64,5 +64,6 @@ jobs:
         run: terraform plan -input=false -out=tfplan
 
       - name: terraform apply
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # main only, never a pull request; a manual run of main applies too (e.g. after a reset).
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: terraform apply -input=false tfplan
