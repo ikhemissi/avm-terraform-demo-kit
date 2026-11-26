@@ -51,5 +51,5 @@ Everything here must be maintainable by human developers, whoever (or whatever) 
 If `.fast-start/pitfalls.md` exists (local only, git-ignored: never commit, copy or quote it), read it before changing
 infrastructure or services: it lists pitfalls known for this kind of project.
 
-- None recorded yet.
+- `azd provision` run as a background job failed at once with `AzureCLICredential: signal: killed`; in a foreground terminal it works. Run azd in the foreground.
 Add a pitfall here every time something bites you, in one line: the symptom, then what to do.
