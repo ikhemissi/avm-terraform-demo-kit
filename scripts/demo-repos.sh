@@ -170,7 +170,8 @@ plan_locally() {
 set_ruleset_enforcement() {
   local id
   id="$(gh api "repos/$OWNER/$MODULES_REPO/rulesets" --jq ".[] | select(.name == \"$TAG_RULESET\") | .id" 2>/dev/null || true)"
-  [[ -n "$id" ]] || return 0
+  # No ruleset (or no plan for rulesets): gh prints the error body instead of an ID.
+  [[ "$id" =~ ^[0-9]+$ ]] || return 0
   gh api -X PUT "repos/$OWNER/$MODULES_REPO/rulesets/$id" -f enforcement="$1" >/dev/null
 }
 
