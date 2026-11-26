@@ -46,11 +46,10 @@ working_clone() {
   if [[ ! -d "$dir/.git" ]]; then
     mkdir -p "$dir"
     git -C "$dir" init -q -b main
-    git -C "$dir" remote add origin "https://github.com/$OWNER/$repo.git"
-    # gh's sign-in for this clone only: no change to the global git configuration.
-    git -C "$dir" config credential.https://github.com.helper ""
-    git -C "$dir" config --add credential.https://github.com.helper "!gh auth git-credential"
+    git -C "$dir" remote add origin "git@github.com:$OWNER/$repo.git"
   fi
+  # SSH: pushing workflow files over HTTPS needs a token with the workflow scope.
+  git -C "$dir" remote set-url origin "git@github.com:$OWNER/$repo.git"
   if git -C "$dir" ls-remote --exit-code --heads origin main >/dev/null 2>&1; then
     git -C "$dir" fetch -q origin
     git -C "$dir" checkout -q main
@@ -68,8 +67,10 @@ copy_from_kit() {
 commit_and_push() {
   local dir="$1" message="$2"
   git -C "$dir" add -A
-  if git -C "$dir" diff --cached --quiet; then return 0; fi
-  git -C "$dir" commit -q -m "$message"
+  if ! git -C "$dir" diff --cached --quiet; then
+    git -C "$dir" commit -q -m "$message"
+  fi
+  # Always push: a commit left by an earlier, failed push goes out too (nothing happens when up to date).
   git -C "$dir" push -q -u origin main
 }
 
@@ -84,13 +85,13 @@ write_platform_settings() {
 }
 
 protect_release_tags() {
-  if gh api "repos/$OWNER/$MODULES_REPO/rulesets" --jq '.[].name' | grep -qx "$TAG_RULESET"; then return 0; fi
+  if gh api "repos/$OWNER/$MODULES_REPO/rulesets" --jq '.[].name' 2>/dev/null | grep -qx "$TAG_RULESET"; then return 0; fi
   local body
   body='{"name": "TAG_RULESET", "target": "tag", "enforcement": "active",
     "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
     "rules": [{"type": "update"}, {"type": "deletion"}, {"type": "non_fast_forward"}]}'
   body="${body/TAG_RULESET/$TAG_RULESET}"
-  if ! gh api -X POST "repos/$OWNER/$MODULES_REPO/rulesets" --input - <<<"$body" >/dev/null; then
+  if ! gh api -X POST "repos/$OWNER/$MODULES_REPO/rulesets" --input - <<<"$body" >/dev/null 2>&1; then
     log "WARNING: could not create the tag ruleset (rulesets on private repositories may need a paid plan)"
   fi
 }
@@ -102,7 +103,7 @@ publish_modules() {
   write_platform_settings "$dir"
   commit_and_push "$dir" "feat: company modules on Azure Verified Modules"
   if ! git -C "$dir" ls-remote --exit-code --tags origin v1.0.0 >/dev/null 2>&1; then
-    git -C "$dir" tag v1.0.0
+    git -C "$dir" tag -f v1.0.0 >/dev/null
     git -C "$dir" push -q origin v1.0.0
     log "Tagged v1.0.0: module-ci publishes the release"
   fi
@@ -168,7 +169,7 @@ plan_locally() {
 
 set_ruleset_enforcement() {
   local id
-  id="$(gh api "repos/$OWNER/$MODULES_REPO/rulesets" --jq ".[] | select(.name == \"$TAG_RULESET\") | .id")"
+  id="$(gh api "repos/$OWNER/$MODULES_REPO/rulesets" --jq ".[] | select(.name == \"$TAG_RULESET\") | .id" 2>/dev/null || true)"
   [[ -n "$id" ]] || return 0
   gh api -X PUT "repos/$OWNER/$MODULES_REPO/rulesets/$id" -f enforcement="$1" >/dev/null
 }
@@ -195,7 +196,10 @@ reset_demo() {
 
 case "${1:-}" in
   create) create_repositories ;;
-  publish) publish_modules && publish_app ;;
+  publish)
+    publish_modules
+    publish_app
+    ;;
   plan) plan_locally ;;
   reset) reset_demo ;;
   *)
