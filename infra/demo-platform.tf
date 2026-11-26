@@ -126,6 +126,26 @@ resource "azurerm_role_assignment" "app_deployer_role_assignments" {
   condition            = local.role_assignment_condition
 }
 
+# Contributor cannot manage locks (Microsoft.Authorization/*): the company modules' optional delete lock needs this.
+resource "azurerm_role_definition" "lock_manager" {
+  name        = "Lock Manager (${var.environment_name})"
+  scope       = azurerm_resource_group.app.id
+  description = "Create and delete management locks in the application's resource group."
+
+  permissions {
+    actions = ["Microsoft.Authorization/locks/read", "Microsoft.Authorization/locks/write", "Microsoft.Authorization/locks/delete"]
+  }
+
+  assignable_scopes = [azurerm_resource_group.app.id]
+}
+
+resource "azurerm_role_assignment" "app_deployer_locks" {
+  scope              = azurerm_resource_group.app.id
+  role_definition_id = azurerm_role_definition.lock_manager.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.app_deployer.principal_id
+  principal_type     = "ServicePrincipal"
+}
+
 # Private endpoints join the subnet and register in the zones: join rights there, nothing else in the platform.
 resource "azurerm_role_assignment" "app_deployer_subnet" {
   scope                = azurerm_subnet.private_endpoints.id

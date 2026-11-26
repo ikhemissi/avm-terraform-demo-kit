@@ -11,3 +11,6 @@ __pycache__/
 *.pfx
 # Local files from fast-start, never committed
 .fast-start/
+
+# Working clones of the demo repositories (scripts/demo-repos.sh)
+.demo/
