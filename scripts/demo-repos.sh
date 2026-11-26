@@ -47,6 +47,9 @@ working_clone() {
     mkdir -p "$dir"
     git -C "$dir" init -q -b main
     git -C "$dir" remote add origin "https://github.com/$OWNER/$repo.git"
+    # gh's sign-in for this clone only: no change to the global git configuration.
+    git -C "$dir" config credential.https://github.com.helper ""
+    git -C "$dir" config --add credential.https://github.com.helper "!gh auth git-credential"
   fi
   if git -C "$dir" ls-remote --exit-code --heads origin main >/dev/null 2>&1; then
     git -C "$dir" fetch -q origin
