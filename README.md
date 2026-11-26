@@ -1,109 +1,129 @@
-<div align="center">
-
 # Azure Verified Modules with Terraform: from AVM to company modules in private repositories
 
 **Build company Terraform modules on Azure Verified Modules, publish them from a private GitHub repository with tested, tagged releases, and let projects upgrade with one line; deployed with azd and Terraform.**
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
-[![IaC: Terraform](https://img.shields.io/badge/IaC-Terraform-623CE4?style=flat-square&logo=terraform)](infra)
-[![Deploy: azd](https://img.shields.io/badge/deploy-azd-0078D4?style=flat-square)](azure.yaml)
+> **Private demo kit.** Fictional company (Contoso), fictional application (billing). Status: built and tested offline;
+> the first deployment is [pending](docs/verification.md).
 
-[**Why**](#why-this-sample) · [**How it works**](#how-it-works) · [**Quick start**](#quick-start) · [**Cost**](#cost) · [**Documentation**](#documentation)
+## Why
 
-</div>
-
-> **Status:** in progress. The design is in [the decisions](docs/DECISIONS.md); what is checked, how and when, in [the verification table](docs/verification.md).
-
-![TODO: what the overview shows, in one or two sentences, for screen readers](docs/overview.svg)
-
-## Why this sample
-
-TODO: the problem in three or four sentences, before the solution.
+Every project that writes its Azure resources resource by resource decides, again, how to name them, which network
+they join, where their logs go and who may read them; and keeps that code up to date alone. Azure Verified Modules
+(AVM) move the Azure plumbing into modules maintained by Microsoft. A platform team can then turn its own rules into a
+few company modules built on AVM, so that projects state *what* they need, and upgrade with one line. When those
+modules live in private repositories, consuming them needs a few deliberate choices: access, versions and releases.
 
 ## What it shows
 
-- TODO: one bullet per pattern the sample shows.
-
-TODO: one line on the scenario (fictional company, fictional data).
+- **Before and after:** the same private storage account with AzureRM resources and with the AVM module ([before-after/](before-after)).
+- **Company modules in the AVM spirit:** conventions (names, tags, regions, platform), wrappers for storage and Key
+  Vault, and `app-landing`, a workload's identity with its storage and key vault in one call ([modules-repo/](modules-repo)).
+- **Rules enforced at plan time:** a non-compliant value fails in seconds, before Azure Policy.
+- **Private module consumption:** a GitHub App token, read-only and valid for an hour, lets `terraform init` clone the
+  private module repository; without it, the run fails ([options](docs/private-modules.md)).
+- **Releases:** pull request checks (format, lint, validate, offline tests), a tag publishes a release, a ruleset keeps tags immutable.
+- **Upgrades:** a project changes `?ref=v1.0.0` to `v1.1.0`; the plan shows only what the new version adds.
 
 ## How it works
 
-TODO: what runs where, and with which identities; one arrow per call, from the caller to what it calls.
-
 ```mermaid
 flowchart LR
-    user(["User"]) --> client["TODO: client"]
-    client -->|"TODO: identity"| service["TODO: what the sample shows"]
-    service --> dependency["TODO: what it calls"]
+    dev(["Platform team"]) -->|"pull request, tag"| modules["contoso-terraform-modules<br/>(private)"]
+    appdev(["Application team"]) -->|"pull request"| app["contoso-app-billing<br/>(private)"]
+    app -->|"workflow on a private runner"| runner["Single-use runner<br/>(Container Apps job)"]
+    runner -->|"GitHub App token, Contents: read"| modules
+    runner -->|"OIDC, no secret"| identity["App deployer identity"]
+    identity -->|"Contributor + narrow roles"| appRg["rg-avmdemo-app<br/>identity, storage, key vault,<br/>private endpoints, locks"]
+    appRg -->|"private endpoints, logs"| platform["rg-avmdemo (platform)<br/>network, private DNS,<br/>Log Analytics, state"]
 ```
+
+| Who | Owns | Where |
+|---|---|---|
+| Platform team | Network, private DNS zones, central logs, the application's resource group, state and deployer identity | `infra/` (azd + Terraform), resource group `rg-avmdemo` |
+| Platform team | Company modules, their tests and releases | `modules-repo/` → `contoso-terraform-modules` |
+| Application team | One call to `app-landing`, pinned to a tag | `app-repo/` → `contoso-app-billing`, resource group `rg-avmdemo-app` |
 
 ## What runs where
 
 | Folder | What it holds |
 |---|---|
-| `docs/` | Decisions, verification, the overview image, the demo runbook |
-| `src/` | TODO |
-| `infra/` | The infrastructure: one Terraform root, its modules and azd hooks |
+| `before-after/` | Act 1: AzureRM and AVM side by side (shown, not deployed) |
+| `modules-repo/` | The content of the private module repository: modules, tests, CI, changelog, the v1.1.0 demo change |
+| `app-repo/` | The content of the private application repository: Terraform and its workflow |
+| `infra/` | The platform: one Terraform root deployed with azd, its modules and hooks |
+| `scripts/demo-repos.sh` | Creates, publishes, plans and resets the two demo repositories |
+| `docs/` | Decisions, verification, demo runbook, private module options |
 
 ## Quick start
 
-Prerequisites:
-
-- TODO: roles, licences, tools with their versions.
-
-The infrastructure is one Terraform root (`infra/`), one file per part, built from the modules in `infra/modules/`. azd runs the steps of `infra/hooks/<event>/` around it (state backend before, configuration after, a clean teardown).
+Prerequisites: an Azure subscription with Owner rights; `az`, `azd`, Terraform ≥ 1.11, `gh` (signed in), `git`,
+`python3`; private single-use runners (label `aca-agent`) serving the two demo repositories; a GitHub App with
+*Contents: read*, installed on `contoso-terraform-modules` only ([runbook](docs/DEMO-RUNBOOK.md)).
 
 ```bash
 az login && azd auth login
 azd env new avmdemo --location francecentral
 azd env set RESOURCE_TAGS "key=value,key=value"   # tags your tenant's policies require, if any
+scripts/demo-repos.sh create                      # the two private repositories; their OIDC subject to azd
 azd hooks run preprovision                        # remote state backend: once before the first preview
 azd provision --preview                           # read the plan
-azd up                                            # provision, then deploy the services
+azd provision
+MODULES_APP_CLIENT_ID=<client id> MODULES_APP_PRIVATE_KEY_FILE=<key.pem> scripts/demo-repos.sh publish
 ```
 
-Later changes: `azd provision --preview`, read the plan, then `azd provision`.
-
-Tear it down with `azd down --purge` (see [Clean up](#clean-up)).
+`publish` writes the platform's names into the modules, tags v1.0.0, protects tags, sets the application repository's
+variables and secret, and pushes it: its workflow plans and applies.
 
 ## Daily use
 
-TODO: what to do once it runs: open it, share it, observe it.
+| Task | Command |
+|---|---|
+| Plan the application from this machine (act 2) | `scripts/demo-repos.sh plan` |
+| Back to the start of the demo | `scripts/demo-repos.sh reset` |
+| Check the modules offline | `terraform init -backend=false && terraform test` in `modules-repo/modules/<module>` |
 
 ## Design notes
 
-The decisions a reader would question, each in one paragraph, with a link to [the decisions](docs/DECISIONS.md).
+- **Telemetry off, once, in the wrappers:** it would need subscription-wide deployment rights for every deployer (D3).
+- **Git and tags, not a registry:** works with Terraform and GitHub alone; ranges like `~> 1.2` need a registry (D4, [options](docs/private-modules.md)).
+- **Least privilege for the deployer:** its role-assignment rights are limited to the two roles the modules grant (D9).
+- **Validation where the project calls:** errors name the input the project wrote (D7).
+
+All decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Tech stack
 
 | Technology | Role | Version |
 |---|---|---|
-| TODO | TODO | TODO (dated) |
+| Terraform | Infrastructure as code | 1.15.8 (≥ 1.11) |
+| AVM storage account | `storage` module | 0.11.0 (2026-11-04) |
+| AVM Key Vault | `key-vault` module | 0.13.2 (2026-11-23) |
+| AVM user-assigned identity | `app-landing` module | 0.6.0 (2026-10-27) |
+| AzAPI / AzureRM providers | Used by AVM and the platform | ~> 2.12 / ~> 4.81 |
+| azd | Deploys the platform | — |
+| GitHub Actions | Module CI and releases, application plan and apply | `create-github-app-token` 3.4.0, `setup-terraform` 4.0.1, `setup-tflint` 6.3.2 |
 
 ## Documentation
 
 | Document | Content |
 |---|---|
+| [Demo runbook](docs/DEMO-RUNBOOK.md) | Preparation, the 30-minute script, fallbacks |
+| [Private modules](docs/private-modules.md) | Distribution and access options, with sources |
 | [Decisions](docs/DECISIONS.md) | Each design choice and why |
 | [Verification](docs/verification.md) | What was checked, how and when |
-| [Demo runbook](docs/DEMO-RUNBOOK.md) | How to show the sample live |
-| [Security](SECURITY.md) | How to report a vulnerability, and how to use the sample safely |
-| [AGENTS.md](AGENTS.md) | How the sample is built, for people and coding agents |
+| [AGENTS.md](AGENTS.md) | How the kit is built, for people and coding agents |
 
 ## Versions and preview notes
 
-Dated, factual and neutral: pre-release packages, settings in preview, what depends on the tenant or the region.
-
-- TODO
+- AVM modules are versioned 0.x; the company modules pin exact versions and upgrade them through a pull request and a release.
+- Tag rulesets on private repositories may depend on the GitHub plan of the owner ([verification](docs/verification.md), V10).
 
 ## Clean up
 
-`azd down --purge` deletes the resource group and everything in it.
+`azd down --purge` removes the application's resource group (locks first), then the platform's. The two demo
+repositories stay; delete them with `gh repo delete <owner>/contoso-terraform-modules` and `<owner>/contoso-app-billing`.
 
 ## Cost
 
-TODO: measured, per day and per month, with the date (Cost Management), and the list prices it compares with. Prices go here, not in the overview image.
-
-## License
-
-[MIT](LICENSE)
+To be measured after the first deployment ([verification](docs/verification.md), V13). The platform has no compute;
+the application has a storage account, a key vault and two private endpoints.

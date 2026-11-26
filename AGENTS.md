@@ -1,29 +1,35 @@
 # AGENTS.md — Azure Verified Modules with Terraform: from AVM to company modules in private repositories
 
-This repository is a **public sample**: it shows one pattern, working, for anyone to read, deploy and reuse. Read [README.md](README.md) first.
+This repository is a **private demo kit**: it shows customers how to use Azure Verified Modules and company modules in private repositories, and holds the content of two demo repositories (`modules-repo/`, `app-repo/`) that `scripts/demo-repos.sh` publishes. Read [README.md](README.md) first.
 
-## How the sample is kept
+## How the kit is kept
 
-- **The README is the product:** keep its order (header, overview image, why, what it shows, how it works, what runs where, quick start, daily use, design notes, tech stack, documentation, versions and preview notes, clean up, cost, licence) and keep it true: it states only what [the verification table](docs/verification.md) shows, or says "expected" and why.
+- **The README is the product:** keep its order (header, why, what it shows, how it works, what runs where, quick start, daily use, design notes, tech stack, documentation, versions and preview notes, clean up, cost) and keep it true: it states only what [the verification table](docs/verification.md) shows, or says "expected" and why.
 - **Decisions:** every design choice a reader could question gets a numbered line in [docs/DECISIONS.md](docs/DECISIONS.md) (date, decision, why). A decision that changes is superseded by a new line, not rewritten.
 - **Verification:** every claim is checked and recorded in [docs/verification.md](docs/verification.md) (what, how, result with its date and the versions involved), including the measured cost.
-- **The overview image** (`docs/overview.svg`): arrows go from the caller to what it calls; it shows SKUs and measured behaviour, not prices. Render it and look at it before publishing.
-- **Demo:** [docs/DEMO-RUNBOOK.md](docs/DEMO-RUNBOOK.md) is the step-by-step script for showing the sample, written for someone else to run.
-- **Ask before deciding** when a choice changes what the sample shows; propose a default.
+- **Diagrams** (Mermaid in the README): arrows go from the caller to what it calls.
+- **Demo:** [docs/DEMO-RUNBOOK.md](docs/DEMO-RUNBOOK.md) is the step-by-step script for showing the kit, written for someone else to run. A change to `modules-repo/` or `app-repo/` updates the runbook and, for act 4, `modules-repo/demo-changes/` (the patch must still apply).
+- **Ask before deciding** when a choice changes what the demo shows; propose a default.
 - **Report as you go:** end every turn that did work with four lines: *done* (finished and verified), *running* (background work, with its time limit), *next* (with an estimate) and *needs you* (a decision, a sign-in, a page that could not be read) or nothing. Give every background command and helper a time limit; when one runs over, stop it and say so.
 - **Grounded claims:** link the source of every product fact (feature, region, limit, version); mark what was not checked as an assumption.
 
 ## Rules
 
-- **This repository is public.** Never commit secrets, keys, tokens, tenant or subscription IDs, e-mail addresses or real user data; tenant-specific values (tags, IDs) go to the azd environment, never to files. Use your own Entra identity and managed identities; local settings go to `.env` (git-ignored).
+- **Private, but shown on screen and shareable.** Never commit secrets, keys, tokens, tenant or subscription IDs, e-mail addresses or real user data; tenant-specific values (tags, IDs) go to the azd environment, never to files. Use your own Entra identity and managed identities; local settings go to `.env` (git-ignored).
 - **Neutral wording:** describe products factually, with dates and versions; no verdicts, no "production-ready", no claims the repository does not show.
-- **Fictional scenario and data** only; screenshots taken in one session and cleaned of identities.
+- **Fictional scenario and data** only: the company is Contoso (prefix `cto`); never a real customer's or employer's name. Screenshots taken in one session and cleaned of identities.
 - **Commits:** conventional commits (`feat: …`, `fix(infra): …`, `docs: …`), ending with the trailer `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`.
 - **CI** (`.github/workflows/ci.yml`) stays green on every pull request; each job can be run locally with the commands it shows.
 
+## Demo repositories
+
+- `modules-repo/` and `app-repo/` are the *content* of `contoso-terraform-modules` and `contoso-app-billing`; change them here, commit, then `scripts/demo-repos.sh publish` (or `reset`) carries them over. `.demo/` holds the working clones (git-ignored).
+- Company modules keep AVM's interfaces, pin exact AVM versions, set `enable_telemetry = false`, and validate their inputs; each has offline tests (`terraform test`, mocked providers). Check: `terraform init -backend=false && terraform validate && terraform test` in each `modules-repo/modules/*`.
+- The application repository's placeholder `__GITHUB_OWNER__` is replaced by `scripts/demo-repos.sh`.
+
 ## Infrastructure
 
-- **One Terraform root** (`infra/`, one state), one file per part of the architecture. The files from shared building blocks (`key-vault.tf`, `monitoring.tf`, `main.tf`, `providers.tf`, …), the modules in `infra/modules/` and the hook steps in `infra/hooks/<event>/` stay as they are, so that their improvements can be merged in later. Put the sample's own resources in a new file of `infra/` (calling a module of `infra/modules/` where one fits), its settings as variables mapped in `infra/main.tfvars.json`, its outputs as azd values, and its steps in `infra/hooks/<event>/NN-<name>.sh`.
+- **One Terraform root** (`infra/`, one state), one file per part of the architecture. The files from shared building blocks (`key-vault.tf`, `monitoring.tf`, `main.tf`, `providers.tf`, …), the modules in `infra/modules/` and the hook steps in `infra/hooks/<event>/` stay as they are, so that their improvements can be merged in later. Put the kit's own resources in a new file of `infra/` (calling a module of `infra/modules/` where one fits), its settings as variables mapped in `infra/main.tfvars.json`, its outputs as azd values, and its steps in `infra/hooks/<event>/NN-<name>.sh`.
 - **Before every `azd provision`:** `azd provision --preview` (one plan for the whole root) and read it: only expected adds and changes, no unexpected destroy. Module tests: `terraform init -backend=false && terraform test` in `infra/modules/<module>`.
 
 ## Code humans can maintain
